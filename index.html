@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Boundless Black 2 en español — Parcheador</title>
+<style>
+  :root { --bg:#0f1419; --panel:#1a2129; --borde:#2b3540; --texto:#e6edf3; --tenue:#8b98a5; --acento:#2f8f8f; --acento2:#3fb6b6; --error:#f47067; --ok:#57ab5a; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--texto); font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; }
+  header { display:flex; justify-content:space-between; align-items:center; padding:16px 28px; border-bottom:1px solid var(--borde); }
+  header b { font-size:19px; }
+  header a { color:var(--tenue); text-decoration:none; margin-left:22px; }
+  header a:hover { color:var(--texto); }
+  main { max-width:900px; margin:44px auto; padding:0 20px; }
+  h1 { font-size:38px; margin:0 0 18px; display:flex; align-items:center; gap:14px; flex-wrap:wrap; }
+  .chip { font-size:14px; font-weight:600; border:1px solid var(--acento2); color:var(--acento2); border-radius:999px; padding:2px 11px; }
+  .panel { background:var(--panel); border:1px solid var(--borde); border-radius:12px; padding:26px 28px; }
+  .fila { display:grid; grid-template-columns:230px 1fr; gap:14px; align-items:center; margin:12px 0; }
+  .fila label { text-align:right; color:var(--texto); }
+  .archivo { position:relative; border:1px solid var(--borde); background:var(--bg); border-radius:8px; padding:9px 12px; color:var(--tenue); cursor:pointer; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .archivo.lleno { color:var(--texto); }
+  .archivo input { position:absolute; inset:0; opacity:0; cursor:pointer; }
+  .opc { color:var(--tenue); font-size:13px; }
+  button { display:block; margin:22px auto 6px; background:var(--acento); color:#fff; border:0; border-radius:8px; padding:12px 30px; font-size:17px; font-weight:600; cursor:pointer; }
+  button:disabled { opacity:.45; cursor:not-allowed; }
+  button:not(:disabled):hover { background:var(--acento2); }
+  .nota { color:var(--tenue); font-size:14px; text-align:center; margin-top:12px; }
+  #log { margin-top:18px; background:var(--bg); border:1px solid var(--borde); border-radius:8px; padding:12px 14px; font:13px/1.55 Consolas,monospace; white-space:pre-wrap; display:none; max-height:260px; overflow:auto; }
+  .barra { height:6px; background:var(--borde); border-radius:3px; margin-top:14px; overflow:hidden; display:none; }
+  .barra div { height:100%; width:30%; background:var(--acento2); animation:mover 1.2s linear infinite; }
+  @keyframes mover { from { margin-left:-30%; } to { margin-left:100%; } }
+  .err { color:var(--error); } .bien { color:var(--ok); }
+  table { margin-top:24px; border-collapse:collapse; font-size:15px; }
+  td { padding:5px 22px 5px 0; vertical-align:top; } td:first-child { color:var(--tenue); white-space:nowrap; }
+  code { font-family:Consolas,monospace; font-size:14px; }
+  section h2 { font-size:22px; margin:40px 0 10px; }
+  section p, section li { color:#c9d4de; }
+  .pasos { border-color:var(--acento); margin-bottom:0; }
+  .pasos ol { margin:8px 0 0; padding-left:22px; } .pasos li { margin:4px 0; }
+  .pasos a { color:var(--acento2); }
+  @media (max-width:640px) { .fila { grid-template-columns:1fr; } .fila label { text-align:left; } }
+</style>
+</head>
+<body>
+<header><b>Boundless Black 2 · Español</b>
+  <nav><a href="#parchear">Parchear</a><a href="#info">Información</a><a href="#creditos">Créditos</a></nav></header>
+<main>
+  <h1 id="parchear">Boundless Black 2 en español <span class="chip" id="verTrad">traducción</span></h1>
+  <div class="panel pasos">
+    <b>¿Todavía no tienes Boundless Black 2?</b> Hazlo en dos pasos:
+    <ol>
+      <li>Parchea tu ROM de <b>Pokémon Black 2</b> (inglés) en la página oficial de Boundless:
+        <a href="https://magickappy.github.io/boundless-black-2/download/" target="_blank" rel="noopener">magickappy.github.io/boundless-black-2</a>.
+        Obtendrás la ROM <code>.nds</code> de Boundless Black 2.</li>
+      <li>Vuelve aquí, elige esa ROM de Boundless y pulsa <b>Traducir</b>.</li>
+    </ol>
+  </div>
+  <div class="panel" style="margin-top:18px">
+    <p style="margin-top:0">Elige tu ROM de <b>Pokémon Boundless Black 2</b> (en inglés) y pulsa <b>Traducir</b>.</p>
+    <div class="fila"><label>ROM de Boundless Black 2:</label>
+      <div class="archivo" id="fBoundless">📂 Ningún archivo seleccionado<input type="file" accept=".nds" id="iBoundless"></div></div>
+    <div class="fila"><label>Pokémon Negro 2 (España):<br><span class="opc">opcional, para los gráficos</span></label>
+      <div class="archivo" id="fNegro2">📂 Ningún archivo seleccionado<input type="file" accept=".nds" id="iNegro2"></div></div>
+    <button id="btn" disabled>Traducir</button>
+    <div class="barra" id="barra"><div></div></div>
+    <div id="log"></div>
+    <p class="nota">Obtienes <code id="nombreSalida">Boundless Black 2 ES.nds</code>. Juégala en <a href="https://melonds.kuribo64.net/" style="color:var(--acento2)">melonDS</a>.
+      Tus ROMs <b>no se suben</b> a ningún sitio: todo ocurre en tu navegador.</p>
+  </div>
+
+  <table>
+    <tr><td>ROM de Boundless</td><td>Boundless Black 2 en inglés (código <code>IMWE</code>). Si una versión nueva cambia alguna frase, esa frase se queda en inglés y se te avisa.</td></tr>
+    <tr><td>Negro 2 español</td><td>Código <code>IRES</code>. Solo se usa para copiar los gráficos con texto (botones de combate, estaciones, iconos de tipo...). Sin ella, esos gráficos se quedan en inglés.</td></tr>
+    <tr><td>Navegador</td><td>Chrome, Edge, Brave o Firefox de escritorio (la ROM ocupa 512 MB en memoria).</td></tr>
+  </table>
+
+  <section id="info">
+    <h2>¿Qué traduce?</h2>
+    <ul>
+      <li>Todo el texto: menús, combates, Pokédex, objetos, movimientos con descripciones claras, historia original y todo lo nuevo de Boundless.</li>
+      <li>Nombres oficiales de Nintendo en español. Lo nuevo de Boundless está traducido a mano en español neutro.</li>
+      <li>Con la ROM del Negro 2: gráficos con texto e icono del tipo Hada.</li>
+    </ul>
+    <p>Si una versión nueva de Boundless cambia alguna frase, esa frase se deja en inglés y el parcheador te avisa.</p>
+  </section>
+  <section id="creditos">
+    <h2>Créditos</h2>
+    <p>Pokémon Boundless Black 2 por magickappy. Traducción al español: proyecto de la comunidad. Pokémon © Nintendo / Creatures / GAME FREAK.
+      Este parche no incluye ninguna ROM: necesitas las tuyas.</p>
+  </section>
+</main>
+<script src="ndslib.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

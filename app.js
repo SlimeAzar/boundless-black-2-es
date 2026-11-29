@@ -1,0 +1,69 @@
+'use strict';
+const $ = id => document.getElementById(id);
+let fB = null, fN = null;
+
+function elegir(input, caja, set) {
+  input.addEventListener('change', () => {
+    const f = input.files[0];
+    set(f || null);
+    caja.firstChild.textContent = f ? '📄 ' + f.name : '📂 Ningún archivo seleccionado';
+    caja.classList.toggle('lleno', !!f);
+    $('btn').disabled = !fB;
+    if (fB) $('nombreSalida').textContent = fB.name.replace(/\.nds$/i, '') + ' ES.nds';
+  });
+}
+elegir($('iBoundless'), $('fBoundless'), f => fB = f);
+elegir($('iNegro2'), $('fNegro2'), f => fN = f);
+
+function log(msg, cls) {
+  const l = $('log'); l.style.display = 'block';
+  const s = document.createElement('div'); if (cls) s.className = cls; s.textContent = msg;
+  l.appendChild(s); l.scrollTop = l.scrollHeight;
+}
+const pausa = () => new Promise(r => setTimeout(r, 30));
+
+async function cargarPaquete() {
+  const r = await fetch('traduccion_es.json.gz');
+  if (!r.ok) throw new Error('No se pudo descargar la traducción (' + r.status + ')');
+  const ds = r.body.pipeThrough(new DecompressionStream('gzip'));
+  return JSON.parse(await new Response(ds).text());
+}
+
+$('btn').addEventListener('click', async () => {
+  $('btn').disabled = true; $('log').innerHTML = ''; $('barra').style.display = 'block';
+  try {
+    log('Descargando la traducción...'); await pausa();
+    const paq = await cargarPaquete();
+    log('Leyendo ' + fB.name + '...'); await pausa();
+    const rom = new NDS.Rom(new Uint8Array(await fB.arrayBuffer()));
+    if (rom.gameCode !== 'IMWE') throw new Error('Esa ROM no es Boundless Black 2 en inglés (código ' + rom.gameCode + ', se esperaba IMWE).');
+    log('Traduciendo textos (tarda un poco)...'); await pausa();
+    const revisar = NDS.aplicarTexto(rom, paq.texto, paq.origen, paq.versiones, log);
+    await NDS.aplicarDexNav(rom, paq.dexnav, log);
+    if (fN) {
+      const es = await NDS.LazyRom.open(fN);
+      if (es.gameCode !== 'IRES') throw new Error('La segunda ROM no es Pokémon Negro 2 en español (código ' + es.gameCode + ', se esperaba IRES).');
+      log('Copiando gráficos en español...'); await pausa();
+      const n = await NDS.aplicarGraficos(rom, es, paq.graficos, log);
+      await NDS.aplicarHada(rom, es, paq.graficos.hada, log);
+      log('Gráficos copiados: ' + n);
+    } else log('Sin ROM del Negro 2: los gráficos con texto se quedan en inglés.');
+    const salida = rom.finalize();
+    const nombre = fB.name.replace(/\.nds$/i, '') + ' ES.nds';
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([salida], { type: 'application/octet-stream' }));
+    a.download = nombre; document.body.appendChild(a); a.click(); a.remove();
+    if (revisar.length) {
+      log('Aviso: ' + revisar.length + ' frases cambiaron en esta versión de Boundless y se dejaron en inglés.', 'err');
+      const t = document.createElement('a');
+      t.href = URL.createObjectURL(new Blob([revisar.join('\n')], { type: 'text/plain' }));
+      t.download = nombre + '.revisar.txt'; t.textContent = 'Descargar la lista'; t.style.color = 'var(--acento2)';
+      $('log').appendChild(t);
+    }
+    log('¡Listo! Se descargó ' + nombre + '.', 'bien');
+  } catch (e) {
+    console.error(e); log('ERROR: ' + e.message, 'err');
+  } finally {
+    $('barra').style.display = 'none'; $('btn').disabled = !fB;
+  }
+});
