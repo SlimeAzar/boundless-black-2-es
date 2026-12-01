@@ -343,7 +343,11 @@ NDS.aplicarGraficos = async function (rom, es, cfg, log) {
         if (h[i] && await sha1hex(fb[i]) !== h[i]) { saltados++; continue; }
         fb[i] = fe[i];
         const rel = ((cfg.rellenar || {})[ruta] || {})[i];
-        if (rel) { fb[i] = fe[i].slice(); for (const [t, v] of rel) fb[i].fill(v, 16 + 0x20 + t * 32, 16 + 0x20 + t * 32 + 32); }
+        if (rel) { fb[i] = fe[i].slice(); for (const [t, v] of rel) {
+          const o = 16 + 0x20 + t * 32;
+          if (typeof v === 'string') for (let k = 0; k < 32; k++) fb[i][o + k] = parseInt(v.substr(k * 2, 2), 16);
+          else fb[i].fill(v, o, o + 32);
+        } }
         c++;
       }
     }
