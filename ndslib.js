@@ -341,7 +341,10 @@ NDS.aplicarGraficos = async function (rom, es, cfg, log) {
     for (const i of idx) {
       if (i < n && !eqU8(fb[i], fe[i])) {
         if (h[i] && await sha1hex(fb[i]) !== h[i]) { saltados++; continue; }
-        fb[i] = fe[i]; c++;
+        fb[i] = fe[i];
+        const rel = ((cfg.rellenar || {})[ruta] || {})[i];
+        if (rel) { fb[i] = fe[i].slice(); for (const [t, v] of rel) fb[i].fill(v, 16 + 0x20 + t * 32, 16 + 0x20 + t * 32 + 32); }
+        c++;
       }
     }
     if (c) { rom.replaceFile(ruta, NDS.narcPack(fb, btnf)); total += c; }
