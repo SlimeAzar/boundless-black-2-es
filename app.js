@@ -35,8 +35,10 @@ $('btn').addEventListener('click', async () => {
     log('Descargando la traducción...'); await pausa();
     const paq = await cargarPaquete();
     log('Leyendo ' + fB.name + '...'); await pausa();
-    const rom = new NDS.Rom(new Uint8Array(await fB.arrayBuffer()));
+    // la ROM no se carga entera: solo los archivos que se traducen
+    const rom = await NDS.SparseRom.open(fB);
     if (rom.gameCode !== 'IMWE') throw new Error('Esa ROM no es Boundless Black 2 en inglés (código ' + rom.gameCode + ', se esperaba IMWE).');
+    await rom.prefetch(NDS.archivosNecesarios(paq));
     log('Traduciendo textos (tarda un poco)...'); await pausa();
     const revisar = NDS.aplicarTexto(rom, paq.texto, paq.origen, paq.versiones, log);
     await NDS.aplicarDexNav(rom, paq.dexnav, log);
@@ -48,7 +50,7 @@ $('btn').addEventListener('click', async () => {
       await NDS.aplicarHada(rom, es, paq.graficos.hada, log);
       log('Gráficos copiados: ' + n);
     } else log('Sin ROM del Negro 2: los gráficos con texto se quedan en inglés.');
-    const salida = rom.finalize();
+    const salida = rom.finalize();   // Blob
     const nombre = fB.name.replace(/\.nds$/i, '') + ' ES.nds';
     const a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob([salida], { type: 'application/octet-stream' }));

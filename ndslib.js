@@ -92,6 +92,102 @@ function walkFnt(fnt, did, prefix, out) {
   }
 }
 
+// ROM de Boundless sin cargarla entera (512 MB no caben en el navegador de un móvil).
+// Solo se leen la cabecera, la FNT, la FAT y los archivos que se van a tocar
+// (prefetch). Los cambios se guardan como parches y la ROM final es un Blob
+// hecho de trozos del archivo original + los parches: casi no gasta memoria.
+// Hace exactamente lo mismo que Rom (y que el parcheador de Python).
+class SparseRom {
+  static async open(file) {
+    const r = new SparseRom(); r.file = file; r.size = file.size;
+    r.hdr = new Uint8Array(await file.slice(0, 0x200).arrayBuffer());
+    const h = r.hdr;
+    r.gameCode = String.fromCharCode(h[12], h[13], h[14], h[15]);
+    const fntOff = u32(h, 0x40), fntSize = u32(h, 0x44);
+    r.fatOff = u32(h, 0x48); r.fatSize = u32(h, 0x4C); r.nfiles = r.fatSize / 8;
+    const fnt = new Uint8Array(await file.slice(fntOff, fntOff + fntSize).arrayBuffer());
+    r.fat = new Uint8Array(await file.slice(r.fatOff, r.fatOff + r.fatSize).arrayBuffer());
+    r.paths = {}; walkFnt(fnt, 0xF000, '', r.paths);
+    r.cache = {}; r.parches = [];
+    return r;
+  }
+  fid(key) { return typeof key === 'string' ? this.paths[key] : key; }
+  fatEntry(fid) { return [u32(this.fat, fid * 8), u32(this.fat, fid * 8 + 4)]; }
+  async prefetch(keys) {
+    for (const k of keys) {
+      const fid = this.fid(k);
+      if (fid === undefined || this.cache[fid]) continue;
+      const [s, e] = this.fatEntry(fid);
+      this.cache[fid] = new Uint8Array(await this.file.slice(s, e).arrayBuffer());
+    }
+  }
+  readFile(key) {
+    const fid = this.fid(key);
+    if (!this.cache[fid]) throw new Error('Archivo no precargado: ' + key);
+    return this.cache[fid].slice();
+  }
+  regions(skip) {
+    const d = this.hdr, r = [[0, 0x8000]];
+    for (let f = 0; f < this.nfiles; f++) {
+      if (f === skip) continue;
+      const [s, e] = this.fatEntry(f);
+      if (e > s) r.push([s, e]);
+    }
+    for (const [o, l] of [[0x20, 0x2C], [0x30, 0x3C], [0x40, 0x44], [0x48, 0x4C], [0x50, 0x54], [0x58, 0x5C], [0x1C0, 0x1CC], [0x1D0, 0x1DC]]) {
+      const a = u32(d, o), n = u32(d, l);
+      if (a && n) r.push([a, a + n]);
+    }
+    const icon = u32(d, 0x68);
+    if (icon) r.push([icon, icon + 0x2400]);
+    r.sort((x, y) => x[0] - y[0] || x[1] - y[1]);
+    return r;
+  }
+  ntrLimit() { const v = u16(this.hdr, 0x90); return v ? v * 0x80000 : 0x20000000; }
+  replaceFile(key, nuevo) {
+    const fid = this.fid(key);
+    const [s, e] = this.fatEntry(fid);
+    const regs = this.regions(fid), lim = this.ntrLimit(), size = nuevo.length;
+    const cands = []; let prev = 0;
+    for (const [rs, re] of regs.concat([[lim, lim]])) {
+      const start = (prev + 0x1FF) & ~0x1FF;
+      if (rs - start >= size && start + size <= lim) cands.push(start);
+      prev = Math.max(prev, re);
+    }
+    if (!cands.length) throw new Error('No hay hueco libre en la ROM para un archivo de ' + size + ' bytes');
+    let nxt = lim;
+    for (const [rs] of regs) if (rs >= s && rs < nxt) nxt = rs;
+    let ns;
+    if (s + size <= nxt && !regs.some(([rs, re]) => rs < s && s < re)) ns = s;
+    else { ns = cands[0]; this.parches.push({ a: s, b: e, relleno: 0xFF }); }
+    this.parches.push({ a: ns, b: ns + size, buf: nuevo });
+    this.cache[fid] = nuevo;
+    w32(this.fat, fid * 8, ns);
+    w32(this.fat, fid * 8 + 4, ns + size);
+    w32(this.hdr, 0x80, Math.max(u32(this.hdr, 0x80), ns + size));
+  }
+  // Devuelve la ROM final como Blob: trozos del original + parches (el último gana).
+  finalize() {
+    w16(this.hdr, 0x15E, NDS.crc16(this.hdr.subarray(0, 0x15E)));
+    const ps = this.parches.concat([{ a: this.fatOff, b: this.fatOff + this.fatSize, buf: this.fat },
+                                    { a: 0, b: 0x200, buf: this.hdr }]);
+    let tramos = [{ a: 0, b: this.size, orig: true }];
+    for (const p of ps) {
+      const nuevos = [];
+      for (const t of tramos) {
+        if (t.b <= p.a || t.a >= p.b) { nuevos.push(t); continue; }
+        if (t.a < p.a) nuevos.push(Object.assign({}, t, { b: p.a }));
+        if (t.b > p.b) nuevos.push(Object.assign({}, t, { a: p.b, desde: (t.desde || 0) + (p.b - t.a) }));
+      }
+      nuevos.push({ a: p.a, b: p.b, buf: p.buf, relleno: p.relleno, desde: 0 });
+      tramos = nuevos.sort((x, y) => x.a - y.a);
+    }
+    const partes = tramos.map(t => t.orig ? this.file.slice(t.a, t.b)
+      : t.buf ? t.buf.subarray(t.desde, t.desde + (t.b - t.a))
+      : new Uint8Array(t.b - t.a).fill(t.relleno));
+    return new Blob(partes, { type: 'application/octet-stream' });
+  }
+}
+
 // ROM leída por trozos desde un File (para el Negro 2: no hace falta cargarla entera)
 class LazyRom {
   static async open(file) {
@@ -411,5 +507,8 @@ NDS.aplicarDexNav = async function (rom, d, log) {
   return true;
 };
 
-NDS.Rom = Rom; NDS.LazyRom = LazyRom;
+NDS.Rom = Rom; NDS.LazyRom = LazyRom; NDS.SparseRom = SparseRom;
+// archivos que lee el parche (para precargarlos en SparseRom)
+NDS.archivosNecesarios = paq => ['a/0/0/2', 'a/0/0/3', 'a/0/8/2', 'a/1/2/5']
+  .concat(Object.keys((paq.graficos || {}).copiar || {}), paq.dexnav ? [paq.dexnav.narc] : []);
 if (typeof module !== 'undefined') module.exports = NDS;
