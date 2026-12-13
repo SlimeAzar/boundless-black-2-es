@@ -380,35 +380,40 @@ NDS.textEncode = function (sections) {
 // ---------------------------------------------------------------- Aplicar traducción
 const ARCHIVOS = { a002: 'a/0/0/2', a003: 'a/0/0/3' };
 
+// Igual que construir.aplicar: 1) número + inglés conocidos, 2) el mismo inglés en
+// otro número del archivo (el más cercano), 3) se queda en inglés y se apunta.
+const VACIOS = new Set(['', '???', '-----', '--', 'no data', '(?)']);
 NDS.aplicarTexto = function (rom, trad, origen, versiones, log) {
-  let cambios = 0; const revisar = [];
+  let cambios = 0, movidas = 0; const revisar = [];
   versiones = versiones || {};
-  const todo = {};
-  for (const [n, archs] of Object.entries(trad)) { todo[n] = {}; for (const [a, l] of Object.entries(archs)) todo[n][a] = Object.assign({}, l); }
-  for (const [n, archs] of Object.entries(versiones)) for (const [a, l] of Object.entries(archs)) {
-    todo[n] = todo[n] || {}; todo[n][a] = todo[n][a] || {};
-    for (const li of Object.keys(l)) if (!(li in todo[n][a])) todo[n][a][li] = null;
-  }
-  for (const [narc, archs] of Object.entries(todo)) {
+  const union = (a, b) => [...new Set([...Object.keys(a || {}), ...Object.keys(b || {})])].sort();
+  for (const narc of union(trad, versiones)) {
     const ruta = ARCHIVOS[narc];
     const { files, btnf } = NDS.narcUnpack(rom.readFile(ruta));
-    for (const [arch, lineas] of Object.entries(archs)) {
+    for (const arch of union(trad[narc], versiones[narc])) {
+      const lineas = (trad[narc] || {})[arch] || {};
       const idx = parseInt(arch, 10);
       if (idx >= files.length) { revisar.push(narc + '/' + arch + ': el archivo ya no existe'); continue; }
       const secs = NDS.textDecode(files[idx]);
       const org = ((origen || {})[narc] || {})[arch] || {};
-      const ver = (versiones[narc] || {})[arch] || {};
-      for (let [li, texto] of Object.entries(lineas)) {
-        const i = parseInt(li, 10);
-        if (i >= secs[0].length) {
-          if (texto !== null && !(li in ver)) revisar.push(narc + '/' + arch + '/' + li + ': la línea ya no existe');
-          continue;
-        }
-        const actual = secs[0][i];
-        if (li in ver && ver[li].en === actual) texto = ver[li].es;
-        else if (texto === null) continue;
-        else if (origen && li in org && org[li] !== actual) {
-          revisar.push(narc + '/' + arch + '/' + li + ': cambió en esta versión\n   antes: ' + org[li] + '\n   ahora: ' + actual);
+      const ver = (versiones[narc] || {})[arch] || [];
+      const pares = Object.keys(lineas).filter(li => li in org).map(li => [parseInt(li, 10), org[li], lineas[li]]).concat(ver);
+      pares.sort((x, y) => x[0] - y[0]);
+      const mem = new Map(), exacta = new Map();
+      for (const [i, en, es] of pares) if (!VACIOS.has(en)) { if (!mem.has(en)) mem.set(en, []); mem.get(en).push([i, es]); }
+      for (const [i, en, es] of ver) exacta.set(i + '\u0000' + en, es);
+      for (let i = 0; i < secs[0].length; i++) {
+        const actual = secs[0][i], li = String(i), clave = i + '\u0000' + actual;
+        let texto;
+        if (exacta.has(clave)) texto = exacta.get(clave);
+        else if (li in lineas && (!origen || !(li in org) || org[li] === actual)) texto = lineas[li];
+        else if (mem.has(actual)) {
+          let mejor = null;
+          for (const c of mem.get(actual)) if (!mejor || Math.abs(c[0] - i) < Math.abs(mejor[0] - i)) mejor = c;
+          texto = mejor[1]; movidas++;
+        } else {
+          if (li in lineas && !VACIOS.has(actual))
+            revisar.push(narc + '/' + arch + '/' + li + ': cambió en esta versión\n   antes: ' + org[li] + '\n   ahora: ' + actual);
           continue;
         }
         if (actual !== texto) { secs[0][i] = texto; cambios++; }
@@ -418,6 +423,7 @@ NDS.aplicarTexto = function (rom, trad, origen, versiones, log) {
     rom.replaceFile(ruta, NDS.narcPack(files, btnf));
   }
   log('Líneas traducidas: ' + cambios);
+  if (movidas) log('Líneas encontradas en otro número: ' + movidas);
   return revisar;
 };
 
@@ -494,21 +500,41 @@ NDS.aplicarHada = async function (rom, es, huella, log) {
   log('Icono HADA dibujado.');
 };
 
+// Carteles CAMPO y TIEMPO del combate (dibujos propios: no necesitan el Negro 2)
+NDS.aplicarCarteles = async function (rom, cfg, log) {
+  if (!cfg) return 0;
+  const { files, btnf } = NDS.narcUnpack(rom.readFile(cfg.ruta));
+  let n = 0;
+  for (const [i, m] of Object.entries(cfg.miembros)) {
+    if (i >= files.length || await sha1hex(files[i]) !== m.sha1) continue;
+    const d = files[i].slice(), b = Uint8Array.from(m.datos.match(/../g), x => parseInt(x, 16));
+    for (const o of m.desde) d.set(b, o);
+    files[i] = d; n++;
+  }
+  if (n) rom.replaceFile(cfg.ruta, NDS.narcPack(files, btnf));
+  log('Carteles CAMPO y TIEMPO: ' + n);
+  return n;
+};
+
 // DexNav: el paquete trae el miembro ya traducido; solo se pone si el de la ROM es el esperado.
 NDS.aplicarDexNav = async function (rom, d, log) {
   if (!d) return false;
   const { files, btnf } = NDS.narcUnpack(rom.readFile(d.narc));
-  if (await sha1hex(files[d.miembro]) !== d.sha1) { log('DexNav: versión distinta, se deja en inglés.'); return false; }
-  const bin = atob(d.datos), u = new Uint8Array(bin.length);
-  for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
-  files[d.miembro] = u;
-  rom.replaceFile(d.narc, NDS.narcPack(files, btnf));
-  log('DexNav traducido.');
-  return true;
+  let n = 0; const total = Object.keys(d.miembros).length;
+  for (const [m, variantes] of Object.entries(d.miembros)) {
+    const datos = variantes[await sha1hex(files[m])];
+    if (!datos) continue;
+    const bin = atob(datos), u = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
+    files[m] = u; n++;
+  }
+  if (n) rom.replaceFile(d.narc, NDS.narcPack(files, btnf));
+  log('DexNav traducido: ' + n + ' de ' + total + ' pantallas');
+  return n === total;
 };
 
 NDS.Rom = Rom; NDS.LazyRom = LazyRom; NDS.SparseRom = SparseRom;
 // archivos que lee el parche (para precargarlos en SparseRom)
 NDS.archivosNecesarios = paq => ['a/0/0/2', 'a/0/0/3', 'a/0/8/2', 'a/1/2/5']
-  .concat(Object.keys((paq.graficos || {}).copiar || {}), paq.dexnav ? [paq.dexnav.narc] : []);
+  .concat(Object.keys((paq.graficos || {}).copiar || {}), paq.dexnav ? [paq.dexnav.narc] : [], paq.carteles ? [paq.carteles.ruta] : []);
 if (typeof module !== 'undefined') module.exports = NDS;

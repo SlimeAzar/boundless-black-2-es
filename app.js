@@ -23,7 +23,7 @@ function log(msg, cls) {
 const pausa = () => new Promise(r => setTimeout(r, 30));
 
 async function cargarPaquete() {
-  const r = await fetch('traduccion_es.json.gz');
+  const r = await fetch('traduccion_es.json.gz?v=1.1.0');   // el ?v= evita la copia vieja del navegador
   if (!r.ok) throw new Error('No se pudo descargar la traducción (' + r.status + ')');
   const ds = r.body.pipeThrough(new DecompressionStream('gzip'));
   return JSON.parse(await new Response(ds).text());
@@ -42,6 +42,7 @@ $('btn').addEventListener('click', async () => {
     log('Traduciendo textos (tarda un poco)...'); await pausa();
     const revisar = NDS.aplicarTexto(rom, paq.texto, paq.origen, paq.versiones, log);
     await NDS.aplicarDexNav(rom, paq.dexnav, log);
+    await NDS.aplicarCarteles(rom, paq.carteles, log);
     if (fN) {
       const es = await NDS.LazyRom.open(fN);
       if (es.gameCode !== 'IRES') throw new Error('La segunda ROM no es Pokémon Negro 2 en español (código ' + es.gameCode + ', se esperaba IRES).');

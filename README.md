@@ -12,7 +12,7 @@ suben a ningún servidor.
 - `traduccion_es.json.gz`: toda la traducción (se genera con
   `herramientas/empaquetar.py` y se copia aquí).
 
-Necesita la ROM de Boundless Black 2 en inglés (probada hasta la v1.0.9; con versiones más nuevas sigue funcionando y solo lo nuevo queda en inglés) y,
+Necesita la ROM de Boundless Black 2 en inglés (probada hasta la v1.1.0; con versiones más nuevas sigue funcionando y solo lo nuevo queda en inglés) y,
 opcionalmente, la de Pokémon Negro 2 en español para los gráficos con texto.
 
 Pokémon © Nintendo / Creatures / GAME FREAK. Este proyecto no incluye ROMs.
