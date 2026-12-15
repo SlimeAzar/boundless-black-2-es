@@ -15,6 +15,17 @@ function elegir(input, caja, set) {
 elegir($('iBoundless'), $('fBoundless'), f => fB = f);
 elegir($('iNegro2'), $('fNegro2'), f => fN = f);
 
+// Sin 'accept', Android ofrece también cámara y grabadora, y pide permiso de micrófono.
+// Con UN solo tipo que no sea foto, video ni audio abre directamente los archivos
+// (con varios tipos vuelve a pedirlo). Android trata los .nds como octet-stream.
+// En la computadora basta la extensión; en iPhone, filtrar dejaría los .nds en gris.
+(function () {
+  const ua = navigator.userAgent;
+  const tipo = /Android/i.test(ua) ? 'application/octet-stream'
+    : /iPhone|iPad|iPod/i.test(ua) || (/Mac/i.test(ua) && navigator.maxTouchPoints > 1) ? '' : '.nds';
+  if (tipo) for (const id of ['iBoundless', 'iNegro2']) $(id).accept = tipo;
+})();
+
 // Los navegadores internos de otras apps (X, Facebook, Instagram...) a menudo no abren
 // el selector de archivos y no avisan. Se muestra la ayuda si se reconoce uno de ellos
 // o si, tras tocar el botón en un móvil, la página no pierde el foco.
