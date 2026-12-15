@@ -20,7 +20,13 @@
   .fila label { text-align:right; color:var(--texto); }
   .archivo { position:relative; border:1px solid var(--borde); background:var(--bg); border-radius:8px; padding:9px 12px; color:var(--tenue); cursor:pointer; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
   .archivo.lleno { color:var(--texto); }
-  .archivo input { position:absolute; inset:0; opacity:0; cursor:pointer; }
+  .archivo { display:block; text-align:left !important; -webkit-tap-highlight-color:rgba(63,182,182,.25); }
+  .archivo:active, .archivo:focus-within { border-color:var(--acento2); }
+  /* la caja entera es un <label>: tocarla en cualquier punto abre el selector */
+  .archivo input { position:absolute; left:0; top:0; width:100%; height:100%; margin:0; opacity:0; cursor:pointer; font-size:40px; }
+  .interno { display:none; border:1px solid #d29922; background:#2b2413; border-radius:8px; padding:14px 16px; margin:0 0 16px; font-size:15px; }
+  .interno p { margin:0 0 8px; color:var(--texto); }
+  .interno a, .interno button { display:inline-block; margin:6px 8px 0 0; background:var(--acento); color:#fff; border:0; border-radius:8px; padding:10px 16px; font-size:15px; font-weight:600; text-decoration:none; cursor:pointer; }
   .opc { color:var(--tenue); font-size:13px; }
   button { display:block; margin:22px auto 6px; background:var(--acento); color:#fff; border:0; border-radius:8px; padding:12px 30px; font-size:17px; font-weight:600; cursor:pointer; }
   button:disabled { opacity:.45; cursor:not-allowed; }
@@ -62,10 +68,15 @@
   </div>
   <div class="panel" style="margin-top:18px">
     <p style="margin-top:0">Elige tu ROM de <b>Pokémon Boundless Black 2</b> (en inglés) y pulsa <b>Traducir</b>.</p>
-    <div class="fila"><label>ROM de Boundless Black 2:</label>
-      <div class="archivo" id="fBoundless">📂 Ningún archivo seleccionado<input type="file" id="iBoundless"></div></div>
-    <div class="fila"><label>Pokémon Negro 2 (España):<br><span class="opc">opcional, para los gráficos</span></label>
-      <div class="archivo" id="fNegro2">📂 Ningún archivo seleccionado<input type="file" id="iNegro2"></div></div>
+    <div class="interno" id="interno">
+      <p><b>¿No se abre la ventana para elegir el archivo?</b></p>
+      <p>Seguramente abriste esta página dentro de otra app (X, Facebook, Instagram, Discord...), y su navegador interno no deja elegir archivos. Ábrela en Chrome, Firefox o Safari.</p>
+      <a id="abrirChrome" hidden>Abrir en Chrome</a><button type="button" id="copiarEnlace">Copiar enlace</button>
+    </div>
+    <div class="fila"><label for="iBoundless">ROM de Boundless Black 2:</label>
+      <label class="archivo" id="fBoundless" for="iBoundless">📂 Toca para elegir el archivo<input type="file" id="iBoundless"></label></div>
+    <div class="fila"><label for="iNegro2">Pokémon Negro 2 (España):<br><span class="opc">opcional, para los gráficos</span></label>
+      <label class="archivo" id="fNegro2" for="iNegro2">📂 Toca para elegir el archivo<input type="file" id="iNegro2"></label></div>
     <button id="btn" disabled>Traducir</button>
     <div class="barra" id="barra"><div></div></div>
     <div id="log"></div>
@@ -104,6 +115,6 @@
   </section>
 </main>
 <script src="ndslib.js?v=1.1.0"></script>
-<script src="app.js?v=1.1.0"></script>
+<script src="app.js?v=1.1.0-2"></script>
 </body>
 </html>

@@ -6,7 +6,7 @@ function elegir(input, caja, set) {
   input.addEventListener('change', () => {
     const f = input.files[0];
     set(f || null);
-    caja.firstChild.textContent = f ? '📄 ' + f.name : '📂 Ningún archivo seleccionado';
+    caja.firstChild.textContent = f ? '📄 ' + f.name : '📂 Toca para elegir el archivo';
     caja.classList.toggle('lleno', !!f);
     $('btn').disabled = !fB;
     if (fB) $('nombreSalida').textContent = fB.name.replace(/\.nds$/i, '') + ' ES.nds';
@@ -14,6 +14,37 @@ function elegir(input, caja, set) {
 }
 elegir($('iBoundless'), $('fBoundless'), f => fB = f);
 elegir($('iNegro2'), $('fNegro2'), f => fN = f);
+
+// Los navegadores internos de otras apps (X, Facebook, Instagram...) a menudo no abren
+// el selector de archivos y no avisan. Se muestra la ayuda si se reconoce uno de ellos
+// o si, tras tocar el botón en un móvil, la página no pierde el foco.
+(function () {
+  const ua = navigator.userAgent, android = /Android/i.test(ua);
+  const interno = /FBAN|FBAV|FB_IAB|Instagram|Twitter|musical_ly|BytedanceWebview|TikTok|Discord|Snapchat|Line\/|Pinterest|LinkedInApp|; wv\)/i.test(ua);
+  const mostrar = () => { $('interno').style.display = 'block'; };
+  const url = location.href.split('#')[0];
+  if (android) {
+    const a = $('abrirChrome'); a.hidden = false;
+    a.href = 'intent://' + url.replace(/^https?:\/\//, '') + '#Intent;scheme=https;package=com.android.chrome;end';
+  }
+  $('copiarEnlace').addEventListener('click', async () => {
+    const b = $('copiarEnlace');
+    try { await navigator.clipboard.writeText(url); b.textContent = '¡Copiado!'; }
+    catch (e) { prompt('Copia este enlace y ábrelo en tu navegador:', url); }
+  });
+  if (interno) mostrar();
+  if (!matchMedia('(pointer: coarse)').matches) return;
+  for (const id of ['iBoundless', 'iNegro2']) $(id).addEventListener('click', () => {
+    let abierto = false;
+    const si = () => { abierto = true; };
+    const ev = [[window, 'blur'], [document, 'visibilitychange'], [window, 'pagehide'], [$(id), 'change'], [$(id), 'cancel']];
+    for (const [o, e] of ev) o.addEventListener(e, si);
+    setTimeout(() => {
+      for (const [o, e] of ev) o.removeEventListener(e, si);
+      if (!abierto && document.hasFocus()) mostrar();
+    }, 2500);
+  });
+})();
 
 function log(msg, cls) {
   const l = $('log'); l.style.display = 'block';
